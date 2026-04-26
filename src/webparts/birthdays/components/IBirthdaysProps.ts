@@ -1,7 +1,1 @@
-export interface IBirthdaysProps {
-  description: string;
-  isDarkTheme: boolean;
-  environmentMessage: string;
-  hasTeamsContext: boolean;
-  userDisplayName: string;
-}
+export { IBirthdaysProps } from "../models/IBirthdayModels";

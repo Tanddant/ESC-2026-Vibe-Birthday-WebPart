@@ -1,43 +1,127 @@
-import * as React from 'react';
-import styles from './Birthdays.module.scss';
-import type { IBirthdaysProps } from './IBirthdaysProps';
-import { escape } from '@microsoft/sp-lodash-subset';
+import * as React from "react";
+import { MessageBar, MessageBarType, Stack, Text } from "@fluentui/react";
+import { IBirthdaysProps, IBirthdayEntry, IUserBirthday } from "../models/IBirthdayModels";
+import { BirthdayService, enrichAndSort } from "../services/BirthdayService";
+import { BirthdayList } from "./BirthdayList";
+import { LoadingState } from "./LoadingState";
+import { MyBirthdayPanel } from "./MyBirthdayPanel";
+import styles from "./Birthdays.module.scss";
 
-export default class Birthdays extends React.Component<IBirthdaysProps> {
-  public render(): React.ReactElement<IBirthdaysProps> {
-    const {
-      description,
-      isDarkTheme,
-      environmentMessage,
-      hasTeamsContext,
-      userDisplayName
-    } = this.props;
+const Birthdays: React.FC<IBirthdaysProps> = ({ graph, numberOfBirthdays, isDarkTheme }) => {
+  const [entries, setEntries] = React.useState<IBirthdayEntry[]>([]);
+  const [isLoading, setIsLoading] = React.useState(true);
+  const [fetchError, setFetchError] = React.useState<string | undefined>(undefined);
+  const [myBirthdayRaw, setMyBirthdayRaw] = React.useState<string | undefined>(undefined);
+  const [myBirthdayLoaded, setMyBirthdayLoaded] = React.useState(false);
 
-    return (
-      <section className={`${styles.birthdays} ${hasTeamsContext ? styles.teams : ''}`}>
-        <div className={styles.welcome}>
-          <img alt="" src={isDarkTheme ? require('../assets/welcome-dark.png') : require('../assets/welcome-light.png')} className={styles.welcomeImage} />
-          <h2>Well done, {escape(userDisplayName)}!</h2>
-          <div>{environmentMessage}</div>
-          <div>Web part property value: <strong>{escape(description)}</strong></div>
+  const serviceRef = React.useRef<BirthdayService | undefined>(undefined);
+
+  const getService = (): BirthdayService => {
+    if (!serviceRef.current) {
+      serviceRef.current = new BirthdayService(graph);
+    }
+    return serviceRef.current;
+  };
+
+  const applyUsers = (users: IUserBirthday[]): void => {
+    setEntries(enrichAndSort(users, new Date()));
+  };
+
+  React.useEffect(() => {
+    const service = getService();
+    let cancelled = false;
+
+    const loadData = async (): Promise<void> => {
+      const cached = service.readCache();
+
+      if (cached) {
+        if (!cancelled) {
+          applyUsers(cached.users);
+          setIsLoading(false);
+        }
+      }
+
+      try {
+        const fresh = await service.fetchAllUsersWithBirthdays();
+        if (!cancelled) {
+          service.writeCache(fresh);
+          applyUsers(fresh);
+          if (!cached) setIsLoading(false);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          const message = err instanceof Error ? err.message : "Unknown error";
+          setFetchError(`Could not load birthday data: ${message}`);
+          if (!cached) setIsLoading(false);
+        }
+      }
+    };
+
+    const loadMyBirthday = async (): Promise<void> => {
+      try {
+        const raw = await service.getMyBirthday();
+        if (!cancelled) {
+          setMyBirthdayRaw(raw);
+          setMyBirthdayLoaded(true);
+        }
+      } catch {
+        if (!cancelled) setMyBirthdayLoaded(true);
+      }
+    };
+
+    Promise.allSettled([loadData(), loadMyBirthday()]).catch(() => undefined);
+
+    return () => { cancelled = true; };
+  }, []);
+
+  const handleBirthdayChanged = (newRaw: string | undefined): void => {
+    setMyBirthdayRaw(newRaw);
+    const service = getService();
+    service.clearCache();
+
+    service.fetchAllUsersWithBirthdays()
+      .then(fresh => {
+        service.writeCache(fresh);
+        applyUsers(fresh);
+      })
+      .catch(() => undefined);
+  };
+
+  return (
+    <div className={`${styles.container} ${isDarkTheme ? styles.dark : ""}`}>
+      <Stack tokens={{ childrenGap: 0 }}>
+        <div className={styles.header}>
+          <Text variant="xLarge" className={styles.title}>Upcoming Birthdays</Text>
         </div>
-        <div>
-          <h3>Welcome to SharePoint Framework!</h3>
-          <p>
-            The SharePoint Framework (SPFx) is a extensibility model for Microsoft Viva, Microsoft Teams and SharePoint. It&#39;s the easiest way to extend Microsoft 365 with automatic Single Sign On, automatic hosting and industry standard tooling.
-          </p>
-          <h4>Learn more about SPFx development:</h4>
-          <ul className={styles.links}>
-            <li><a href="https://aka.ms/spfx" target="_blank" rel="noreferrer">SharePoint Framework Overview</a></li>
-            <li><a href="https://aka.ms/spfx-yeoman-graph" target="_blank" rel="noreferrer">Use Microsoft Graph in your solution</a></li>
-            <li><a href="https://aka.ms/spfx-yeoman-teams" target="_blank" rel="noreferrer">Build for Microsoft Teams using SharePoint Framework</a></li>
-            <li><a href="https://aka.ms/spfx-yeoman-viva" target="_blank" rel="noreferrer">Build for Microsoft Viva Connections using SharePoint Framework</a></li>
-            <li><a href="https://aka.ms/spfx-yeoman-store" target="_blank" rel="noreferrer">Publish SharePoint Framework applications to the marketplace</a></li>
-            <li><a href="https://aka.ms/spfx-yeoman-api" target="_blank" rel="noreferrer">SharePoint Framework API reference</a></li>
-            <li><a href="https://aka.ms/m365pnp" target="_blank" rel="noreferrer">Microsoft 365 Developer Community</a></li>
-          </ul>
+
+        {fetchError && (
+          <MessageBar
+            messageBarType={MessageBarType.error}
+            isMultiline={false}
+            onDismiss={() => setFetchError(undefined)}
+            styles={{ root: { marginBottom: 12 } }}
+          >
+            {fetchError}
+          </MessageBar>
+        )}
+
+        <div className={styles.listSection}>
+          {isLoading
+            ? <LoadingState />
+            : <BirthdayList entries={entries} numberOfBirthdays={numberOfBirthdays} />
+          }
         </div>
-      </section>
-    );
-  }
-}
+
+        {myBirthdayLoaded && (
+          <MyBirthdayPanel
+            graph={graph}
+            myBirthdayRaw={myBirthdayRaw}
+            onBirthdayChanged={handleBirthdayChanged}
+          />
+        )}
+      </Stack>
+    </div>
+  );
+};
+
+export default Birthdays;

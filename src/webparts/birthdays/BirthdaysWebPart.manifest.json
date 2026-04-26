@@ -20,9 +20,9 @@
     "group": { "default": "Advanced" },
     "title": { "default": "Birthdays" },
     "description": { "default": "Birthdays description" },
-    "officeFabricIconFontName": "Page",
+    "officeFabricIconFontName": "BirthdayCake",
     "properties": {
-      "description": "Birthdays"
+      "numberOfBirthdays": 5
     }
   }]
 }
