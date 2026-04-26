@@ -54,9 +54,9 @@ export const MyBirthdayPanel: React.FC<IMyBirthdayPanelProps> = ({
     setIsSaving(true);
     try {
       const year = selectedDate.getFullYear();
-      const month = String(selectedDate.getMonth() + 1).padStart(2, "0");
-      const day = String(selectedDate.getDate()).padStart(2, "0");
-      const isoDate = `${year}-${month}-${day}`;
+      const m = selectedDate.getMonth() + 1;
+      const d = selectedDate.getDate();
+      const isoDate = `${year}-${m < 10 ? `0${m}` : m}-${d < 10 ? `0${d}` : d}`;
       await service.setMyBirthday(isoDate);
       onBirthdayChanged(isoDate);
       setMode("view");

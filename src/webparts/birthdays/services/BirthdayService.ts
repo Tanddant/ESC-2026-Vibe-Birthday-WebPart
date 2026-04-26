@@ -82,20 +82,21 @@ export class BirthdayService {
 
     for (let i = 0; i < users.length; i += CHUNK_SIZE) {
       const chunk = users.slice(i, i + CHUNK_SIZE);
-      const chunkResults = await Promise.allSettled(
-        chunk.map(async (user): Promise<IUserBirthday> => {
-          const birthdayRaw = await this.fetchBirthdayForUser(user.id);
-          return {
-            userId: user.id,
-            displayName: user.displayName,
-            userPrincipalName: user.userPrincipalName,
-            birthdayRaw,
-            photoInitials: computeInitials(user.displayName),
-          };
-        })
+      const chunkResults = await Promise.all(
+        chunk.map((user): Promise<IUserBirthday | undefined> =>
+          this.fetchBirthdayForUser(user.id)
+            .then((birthdayRaw): IUserBirthday => ({
+              userId: user.id,
+              displayName: user.displayName,
+              userPrincipalName: user.userPrincipalName,
+              birthdayRaw,
+              photoInitials: computeInitials(user.displayName),
+            }))
+            .catch((): undefined => undefined)
+        )
       );
-      chunkResults.forEach((r: PromiseSettledResult<IUserBirthday>) => {
-        if (r.status === "fulfilled") results.push(r.value);
+      chunkResults.forEach((r: IUserBirthday | undefined) => {
+        if (r !== undefined) results.push(r);
       });
     }
 

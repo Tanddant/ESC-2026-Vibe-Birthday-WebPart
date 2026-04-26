@@ -69,7 +69,10 @@ const Birthdays: React.FC<IBirthdaysProps> = ({ graph, numberOfBirthdays, isDark
       }
     };
 
-    Promise.allSettled([loadData(), loadMyBirthday()]).catch(() => undefined);
+    Promise.all([
+      loadData().catch(() => undefined),
+      loadMyBirthday().catch(() => undefined),
+    ]).catch(() => undefined);
 
     return () => { cancelled = true; };
   }, []);
