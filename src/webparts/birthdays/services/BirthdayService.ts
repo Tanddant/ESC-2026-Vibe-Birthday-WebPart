@@ -1,5 +1,6 @@
 import { GraphFI } from "@pnp/graph";
 import "@pnp/graph/users";
+import "@pnp/graph/photos";
 import { IBirthdayCachePayload, IBirthdayEntry, IGraphUser, IUserBirthday } from "../models/IBirthdayModels";
 
 const CACHE_KEY = "spfx-birthday-webpart-v1";
@@ -76,6 +77,15 @@ export class BirthdayService {
     }
   }
 
+  async fetchPhotoForUser(userId: string): Promise<string | undefined> {
+    try {
+      const blob: Blob = await this._graph.users.getById(userId).photo.getBlob();
+      return await blobToDataUrl(blob);
+    } catch {
+      return undefined;
+    }
+  }
+
   async fetchAllUsersWithBirthdays(): Promise<IUserBirthday[]> {
     const users = await this.getAllUsers();
     const results: IUserBirthday[] = [];
@@ -84,13 +94,17 @@ export class BirthdayService {
       const chunk = users.slice(i, i + CHUNK_SIZE);
       const chunkResults = await Promise.all(
         chunk.map((user): Promise<IUserBirthday | undefined> =>
-          this.fetchBirthdayForUser(user.id)
-            .then((birthdayRaw): IUserBirthday => ({
+          Promise.all([
+            this.fetchBirthdayForUser(user.id).catch((): undefined => undefined),
+            this.fetchPhotoForUser(user.id).catch((): undefined => undefined),
+          ])
+            .then(([birthdayRaw, photoUrl]): IUserBirthday => ({
               userId: user.id,
               displayName: user.displayName,
               userPrincipalName: user.userPrincipalName,
               birthdayRaw,
               photoInitials: computeInitials(user.displayName),
+              photoUrl,
             }))
             .catch((): undefined => undefined)
         )
@@ -121,6 +135,17 @@ export class BirthdayService {
     await this._graph.me.update({ birthday: isoDate });
     this.clearCache();
   }
+}
+
+// ---- Internal Helpers ----
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => { resolve(reader.result as string); };
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
 }
 
 // ---- Pure Utilities ----
@@ -166,6 +191,7 @@ export function enrichAndSort(users: IUserBirthday[], today: Date): IBirthdayEnt
       displayName: user.displayName,
       userPrincipalName: user.userPrincipalName,
       photoInitials: user.photoInitials,
+      photoUrl: user.photoUrl,
       birthdayRaw: user.birthdayRaw,
       nextBirthdayDate,
       daysUntil,

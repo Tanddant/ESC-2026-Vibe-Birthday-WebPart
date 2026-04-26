@@ -23,6 +23,7 @@ export interface IUserBirthday {
   userPrincipalName: string;
   birthdayRaw: string | undefined;
   photoInitials: string;
+  photoUrl: string | undefined;
 }
 
 export interface IBirthdayEntry {
@@ -30,6 +31,7 @@ export interface IBirthdayEntry {
   displayName: string;
   userPrincipalName: string;
   photoInitials: string;
+  photoUrl: string | undefined;
   birthdayRaw: string;
   nextBirthdayDate: Date;
   daysUntil: number;

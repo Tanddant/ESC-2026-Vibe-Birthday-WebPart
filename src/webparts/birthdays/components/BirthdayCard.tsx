@@ -19,6 +19,7 @@ export const BirthdayCard: React.FC<IBirthdayCardProps> = ({ entry }) => (
       <Persona
         text={entry.displayName}
         imageInitials={entry.photoInitials}
+        imageUrl={entry.photoUrl}
         size={PersonaSize.size48}
         hidePersonaDetails
       />
