@@ -1,0 +1,40 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/package-solution.schema.json",
+  "solution": {
+    "name": "pinksky-birthdays-client-side-solution",
+    "id": "1ed1c82b-9e28-484b-992d-24d7601834f3",
+    "version": "1.0.0.0",
+    "includeClientSideAssets": true,
+    "skipFeatureDeployment": true,
+    "isDomainIsolated": false,
+    "developer": {
+      "name": "",
+      "websiteUrl": "",
+      "privacyUrl": "",
+      "termsOfUseUrl": "",
+      "mpnId": "Undefined-1.22.2"
+    },
+    "metadata": {
+      "shortDescription": {
+        "default": "Pinksky-Birthdays description"
+      },
+      "longDescription": {
+        "default": "Pinksky-Birthdays description"
+      },
+      "screenshotPaths": [],
+      "videoUrl": "",
+      "categories": []
+    },
+    "features": [
+      {
+        "title": "pinksky-birthdays Feature",
+        "description": "The feature that activates elements of the pinksky-birthdays solution.",
+        "id": "cbfa29d9-97a6-45de-9e24-db605f61cdd6",
+        "version": "1.0.0.0"
+      }
+    ]
+  },
+  "paths": {
+    "zippedPackage": "solution/pinksky-birthdays.sppkg"
+  }
+}
