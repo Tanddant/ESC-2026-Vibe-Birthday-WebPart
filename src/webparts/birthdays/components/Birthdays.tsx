@@ -39,6 +39,7 @@ const Birthdays: React.FC<IBirthdaysProps> = ({ graph, numberOfBirthdays, isDark
           applyUsers(cached.users);
           setIsLoading(false);
         }
+        return;
       }
 
       try {
@@ -46,13 +47,13 @@ const Birthdays: React.FC<IBirthdaysProps> = ({ graph, numberOfBirthdays, isDark
         if (!cancelled) {
           service.writeCache(fresh);
           applyUsers(fresh);
-          if (!cached) setIsLoading(false);
+          setIsLoading(false);
         }
       } catch (err) {
         if (!cancelled) {
           const message = err instanceof Error ? err.message : "Unknown error";
           setFetchError(`Could not load birthday data: ${message}`);
-          if (!cached) setIsLoading(false);
+          setIsLoading(false);
         }
       }
     };
@@ -111,7 +112,7 @@ const Birthdays: React.FC<IBirthdaysProps> = ({ graph, numberOfBirthdays, isDark
         <div className={styles.listSection}>
           {isLoading
             ? <LoadingState />
-            : <BirthdayList entries={entries} numberOfBirthdays={numberOfBirthdays} />
+            : <BirthdayList entries={entries} numberOfBirthdays={numberOfBirthdays} fetchPhoto={userId => getService().fetchPhotoForUser(userId)} />
           }
         </div>
 

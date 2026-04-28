@@ -1,11 +1,12 @@
 import { GraphFI } from "@pnp/graph";
 import "@pnp/graph/users";
 import "@pnp/graph/photos";
+import "@pnp/graph/batching";
 import { IBirthdayCachePayload, IBirthdayEntry, IGraphUser, IUserBirthday } from "../models/IBirthdayModels";
 
-const CACHE_KEY = "spfx-birthday-webpart-v1";
+const CACHE_KEY = "spfx-birthday-webpart-v2";
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
-const CHUNK_SIZE = 10;
+const BATCH_SIZE = 20; // Graph API batch limit
 const GRAPH_EMPTY_BIRTHDAY = "0001-01-01";
 
 export const OPTED_OUT_SENTINEL = "1900-01-01";
@@ -29,7 +30,7 @@ export class BirthdayService {
       const raw = window.localStorage.getItem(CACHE_KEY);
       if (!raw) return undefined;
       const payload: IBirthdayCachePayload = JSON.parse(raw) as IBirthdayCachePayload;
-      if (payload.version !== "v1") return undefined;
+      if (payload.version !== "v2") return undefined;
       if (Date.now() - payload.timestamp >= CACHE_TTL_MS) return undefined;
       return payload;
     } catch {
@@ -41,7 +42,7 @@ export class BirthdayService {
     try {
       const payload: IBirthdayCachePayload = {
         timestamp: Date.now(),
-        version: "v1",
+        version: "v2",
         users,
       };
       window.localStorage.setItem(CACHE_KEY, JSON.stringify(payload));
@@ -61,7 +62,9 @@ export class BirthdayService {
   // ---- Graph Fetching ----
 
   async getAllUsers(): Promise<IGraphUser[]> {
-    const users = await this._graph.users.select("id", "displayName", "userPrincipalName")();
+    const users = await this._graph.users
+      .filter("accountEnabled eq true")
+      .select("id", "displayName", "userPrincipalName")();
     return (users as IGraphUser[]).filter(u => u.id && u.displayName);
   }
 
@@ -88,33 +91,34 @@ export class BirthdayService {
 
   async fetchAllUsersWithBirthdays(): Promise<IUserBirthday[]> {
     const users = await this.getAllUsers();
-    const results: IUserBirthday[] = [];
 
-    for (let i = 0; i < users.length; i += CHUNK_SIZE) {
-      const chunk = users.slice(i, i + CHUNK_SIZE);
-      const chunkResults = await Promise.all(
-        chunk.map((user): Promise<IUserBirthday | undefined> =>
-          Promise.all([
-            this.fetchBirthdayForUser(user.id).catch((): undefined => undefined),
-            this.fetchPhotoForUser(user.id).catch((): undefined => undefined),
-          ])
-            .then(([birthdayRaw, photoUrl]): IUserBirthday => ({
-              userId: user.id,
-              displayName: user.displayName,
-              userPrincipalName: user.userPrincipalName,
-              birthdayRaw,
-              photoInitials: computeInitials(user.displayName),
-              photoUrl,
-            }))
-            .catch((): undefined => undefined)
-        )
-      );
-      chunkResults.forEach((r: IUserBirthday | undefined) => {
-        if (r !== undefined) results.push(r);
+    // Pass 1: batch-fetch birthdays for all users
+    const birthdayMap = new Map<string, string>();
+    for (let i = 0; i < users.length; i += BATCH_SIZE) {
+      const chunk = users.slice(i, i + BATCH_SIZE);
+      const [batchedGraph, execute] = this._graph.batched();
+      chunk.forEach(user => {
+        batchedGraph.users.getById(user.id).select("birthday")()
+          .then(r => {
+            const raw: string | undefined = (r as { birthday?: string }).birthday;
+            if (raw && !raw.startsWith(GRAPH_EMPTY_BIRTHDAY)) {
+              birthdayMap.set(user.id, raw.substring(0, 10));
+            }
+          })
+          .catch(() => { /* skip users where birthday is inaccessible */ });
       });
+      await execute();
     }
 
-    return results;
+    return users
+      .filter(u => birthdayMap.has(u.id))
+      .map(user => ({
+        userId: user.id,
+        displayName: user.displayName,
+        userPrincipalName: user.userPrincipalName,
+        birthdayRaw: birthdayMap.get(user.id),
+        photoInitials: computeInitials(user.displayName),
+      }));
   }
 
   // ---- Current User ----
@@ -191,7 +195,6 @@ export function enrichAndSort(users: IUserBirthday[], today: Date): IBirthdayEnt
       displayName: user.displayName,
       userPrincipalName: user.userPrincipalName,
       photoInitials: user.photoInitials,
-      photoUrl: user.photoUrl,
       birthdayRaw: user.birthdayRaw,
       nextBirthdayDate,
       daysUntil,
