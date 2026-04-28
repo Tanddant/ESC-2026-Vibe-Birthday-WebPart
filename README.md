@@ -1,77 +1,51 @@
-# pinksky-birthdays
+# Birthday Web Part
 
-## Summary
-
-Short summary on functionality and used technologies.
-
-[picture of the solution in action, if possible]
-
-## Used SharePoint Framework Version
-
-![version](https://img.shields.io/badge/version-1.22.2-green.svg)
-
-## Applies to
-
-- [SharePoint Framework](https://aka.ms/spfx)
-- [Microsoft 365 tenant](https://docs.microsoft.com/sharepoint/dev/spfx/set-up-your-developer-tenant)
-
-> Get your own free development tenant by subscribing to [Microsoft 365 developer program](http://aka.ms/o365devprogram)
-
-## Prerequisites
-
-> Any special pre-requisites?
-
-## Solution
-
-| Solution    | Author(s)                                               |
-| ----------- | ------------------------------------------------------- |
-| folder name | Author details (name, company, twitter alias with link) |
-
-## Version history
-
-| Version | Date             | Comments        |
-| ------- | ---------------- | --------------- |
-| 1.1     | March 10, 2021   | Update comment  |
-| 1.0     | January 29, 2021 | Initial release |
-
-## Disclaimer
-
-**THIS CODE IS PROVIDED _AS IS_ WITHOUT WARRANTY OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING ANY IMPLIED WARRANTIES OF FITNESS FOR A PARTICULAR PURPOSE, MERCHANTABILITY, OR NON-INFRINGEMENT.**
+> **Note:** This repository is a live sample built entirely through vibe coding with [Claude Code](https://claude.com/claude-code) — no code was written by hand. It was created for a session at **[European Collaboration Summit 2026](https://collabsummit.eu)** to demonstrate just how far you can get by describing what you want and letting an AI agent do the implementation.
 
 ---
 
-## Minimal Path to Awesome
+## What it does
 
-- Clone this repository
-- Ensure that you are at the solution folder
-- in the command-line run:
-  - `npm install -g @rushstack/heft`
-  - `npm install`
-  - `heft start`
+A SharePoint Framework (SPFx) web part that surfaces upcoming employee birthdays from Microsoft 365 user profiles.
 
-> Include any additional steps as needed.
+- **Upcoming birthdays** — shows the next N birthdays across your organisation, sorted by days until the event, with a configurable count (1–20) via the property pane
+- **Today callout** — birthdays happening today are grouped separately and visually highlighted
+- **Profile photos** — each card shows the user's Microsoft 365 profile photo, loaded lazily on render so only the visible cards make a request
+- **Set your own birthday** — a panel lets the current user read and update the `birthday` field on their own profile, or opt out by clearing it
+- **24-hour cache** — birthday data is cached in `localStorage` and only refreshed after 24 hours, or immediately when the current user updates their own birthday
 
-Other build commands can be listed using `heft --help`.
+## How it works
 
-## Features
+- Built on **SPFx 1.22** with React 17 and Fluent UI 8
+- Uses **PnP.js v4** (`@pnp/graph`) to talk to Microsoft Graph, with batching enabled so birthday lookups for all users are grouped into chunks of 20 requests per single HTTP call
+- Only fetches **active accounts** (`accountEnabled eq true`) and only fetches **photos for users who have a birthday set**, keeping API usage lean
+- Photo fetching sits outside the batch layer — Graph encodes binary responses as base64 in batch payloads, which PnP's `getBlob()` cannot consume
 
-Description of the extension that expands upon high-level summary above.
+## Prerequisites
 
-This extension illustrates the following concepts:
+- Node.js 22
+- A Microsoft 365 tenant with SharePoint
+- The Graph API permission `User.Read.All` granted to the SharePoint Online Client Extensibility Web Application Principal (or equivalent app registration)
 
-- topic 1
-- topic 2
-- topic 3
+## Getting started
 
-> Notice that better pictures and documentation will increase the sample usage and the value you are providing for others. Thanks for your submissions advance.
+```bash
+npm install
+heft start
+```
 
-> Share your web part with others through Microsoft 365 Patterns and Practices program to get visibility and exposure. More details on the community, open-source projects and other activities from http://aka.ms/m365pnp.
+Then follow the standard SPFx workbench flow to test against your tenant.
 
-## References
+## Property pane
 
-- [Getting started with SharePoint Framework](https://docs.microsoft.com/sharepoint/dev/spfx/set-up-your-developer-tenant)
-- [Building for Microsoft teams](https://docs.microsoft.com/sharepoint/dev/spfx/build-for-teams-overview)
-- [Use Microsoft Graph in your solution](https://docs.microsoft.com/sharepoint/dev/spfx/web-parts/get-started/using-microsoft-graph-apis)
-- [Publish SharePoint Framework applications to the Marketplace](https://docs.microsoft.com/sharepoint/dev/spfx/publish-to-marketplace-overview)
-- [Microsoft 365 Patterns and Practices](https://aka.ms/m365pnp) - Guidance, tooling, samples and open-source controls for your Microsoft 365 development
-- [Heft Documentation](https://heft.rushstack.io/)
+| Setting | Default | Description |
+|---|---|---|
+| Number of upcoming birthdays to show | 5 | How many birthday cards to display (1–20) |
+
+## Solution
+
+| | |
+|---|---|
+| Author | Dan Toft |
+| SPFx version | 1.22.2 |
+| Compatibility | SharePoint Online |
